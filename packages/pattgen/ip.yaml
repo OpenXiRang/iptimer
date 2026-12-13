@@ -1,0 +1,57 @@
+name: pattgen
+version: 0.1.0
+spec: '0.3'
+kind: ip
+lang: bh
+identity:
+  slug: pattgen-xirang-bsv
+  display_name: Programmable Pattern Generator
+  summary: OpenTitan pattgen-inspired programmable serial clock and data pattern generator in Bluespec Haskell.
+  category: periph
+  subcategories:
+  - serial
+  - pattern
+  ip_family: pattgen
+  integration_profile:
+  - apb4-slave
+  maturity: simulated
+contract:
+  version: 1
+  ctrl:
+    shape: flat
+    aw: 8
+    dw: 32
+  irq:
+  - name: irq
+    kind: level
+params:
+  channels:
+    type: int
+    default: 2
+    range: [1, 4]
+features:
+  invertPol:
+    type: bool
+    default: true
+    desc: Enable programmable serial clock/data polarity inversion
+test:
+  unused:
+  - cmd_wr
+  - cmd_wr_val
+  extra:
+  - channels: 1
+    invertPol: false
+  - channels: 4
+    invertPol: true
+emit:
+- kind: bsv
+  package: Pattgen
+  module: mkPattgen
+  config_type: PattgenCfg
+  interface: PattgenIfc
+  ctrl: regs
+- kind: verilog-flat
+  bus: apb4
+deps:
+  hwcore: ^0.1
+  amba: ^0.1

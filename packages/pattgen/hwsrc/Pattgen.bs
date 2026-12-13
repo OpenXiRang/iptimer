@@ -1,0 +1,109 @@
+package Pattgen(
+  PattgenCfg(..),
+  PattgenIfc(..),
+  mkPattgen
+) where
+
+import ConfigReg
+import RegIf
+import PattgenRegs
+
+struct PattgenCfg =
+  invertPol :: Bool
+
+interface (PattgenIfc :: # -> # -> # -> *) aw dw channels =
+  regs :: RegIf aw dw
+  irq  :: Bool {-# always_ready #-}
+
+mkPattPair :: (IsModule m c, Bits a sa) => a -> m (Reg a, Reg a)
+mkPattPair v = do
+  arr :: Array (Reg a) <- mkCReg 2 v
+  return (primSelectFn noPosition arr 0, primSelectFn noPosition arr 1)
+
+applyPolarity :: Bool -> Bool -> Bit 1 -> Bit 1
+applyPolarity allow pol b = if allow && pol then invert b else b
+
+mkPattgen :: (IsModule m c, Mul (TDiv dw 8) 8 dw, Add _a 8 aw, Add _w0 32 dw) =>
+             PattgenCfg -> m (PattgenIfc aw dw channels)
+mkPattgen cfg =
+  module
+    r :: PattgenRegsIfc aw dw <- liftModule mkPattgenRegs
+
+    let nCh  :: Integer = valueOf channels
+        nc16 :: Bit 16  = fromInteger nCh
+
+    actR    :: Reg Bool     <- mkConfigReg False
+    doneR   :: Reg Bool     <- mkConfigReg False
+    phaseR  :: Reg (Bit 1)  <- mkConfigReg 0
+    divCntR :: Reg (Bit 16) <- mkConfigReg 0
+    bitIdxR :: Reg (Bit 6)  <- mkConfigReg 0
+    repIdxR :: Reg (Bit 8)  <- mkConfigReg 0
+    edgesR  :: Reg (Bit 8)  <- mkConfigReg 0
+    pdaR    :: Reg (Bit 1)  <- mkConfigReg 0
+
+    (cmdP0, cmdP1) <- mkPattPair False
+
+    let polInv :: Bool = r.ctrl[2:2] == 1
+        pclOut :: Bit 1 = applyPolarity cfg.invertPol polInv phaseR
+        pdaOut :: Bit 1 = if actR then pdaR else applyPolarity cfg.invertPol (r.ctrl[3:3] == 1) 0
+        rf :: RegIf aw dw =
+          interface RegIf
+            access req = do
+              let a :: Bit 8 = truncate req.addr
+              if req.write && r.ctrl[0:0] == 1 then action
+                let v :: Bit 32 = truncate req.wdata
+                if a == 0x10 && v[0:0] == 1 then cmdP1 := True else noAction
+              else noAction
+              r.regs.access req
+
+    rules
+      {-# ASSERT fire when enabled #-}
+      {-# ASSERT no implicit conditions #-}
+      "drive_regs": when True ==> action
+        r.arch_id_in 0x06000082
+        r.cap_in ((0 :: Bit 15) ++ pack cfg.invertPol ++ nc16)
+        r.version_in 0x00010000
+        r.pin_out_in ((0 :: Bit 20) ++ edgesR ++ (0 :: Bit 2) ++ pclOut ++ pdaOut)
+        r.sts_in ((0 :: Bit 30) ++ pack actR ++ pack doneR)
+
+      "step_patt": when True ==> action
+        if cmdP0 then action
+          cmdP0   := False
+          actR    := True
+          doneR   := False
+          phaseR  := 0
+          divCntR := 0
+          bitIdxR := 0
+          repIdxR := 0
+          edgesR  := 0
+          pdaR    := r.pat_data[0:0]
+        else if actR then
+          let maxDiv :: Bit 16 = if r.prediv[15:0] == 0 then 0 else r.prediv[15:0] - 1
+              maxLen :: Bit 6  = r.pat_size[5:0]
+              maxRep :: Bit 8  = r.pat_size[15:8]
+          in if divCntR < maxDiv then
+               divCntR := divCntR + 1
+             else action
+               divCntR := 0
+               if phaseR == 0 then action
+                 phaseR := 1
+                 edgesR := edgesR + 1
+               else action
+                 phaseR := 0
+                 if bitIdxR < maxLen then action
+                   let nextBit :: Bit 6 = bitIdxR + 1
+                       shifted :: Bit 32 = r.pat_data >> nextBit
+                   bitIdxR := nextBit
+                   pdaR    := shifted[0:0]
+                 else if repIdxR < maxRep then action
+                   repIdxR := repIdxR + 1
+                   bitIdxR := 0
+                   pdaR    := r.pat_data[0:0]
+                 else action
+                   actR  := False
+                   doneR := True
+        else noAction
+
+    interface
+      regs = rf
+      irq  = doneR && (r.ctrl[1:1] == 1)
