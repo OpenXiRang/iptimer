@@ -1,12 +1,13 @@
 name: pwm
 version: 0.2.0
-spec: '0.3'
+spec: '2.0'
 kind: ip
+layer: L4
 lang:
 - bsv
 - bh
 identity:
-  slug: pwm-tapeout-bsv
+  slug: pwm-openxirang-bsv
   display_name: Pulse-width modulator
   summary: Superclass PWM with minimal default silicon and optional deadtime, polarity,
     phase shift, fault brake, capture, one-shot, SDM dither, and IRQ.
@@ -70,7 +71,7 @@ features:
     - 255
     desc: 允许互补 outn 输出的通道位掩码
 test:
-  unused:  # decoded directly in regs.access DWire wrapper to avoid PulseWire+Reg scheduling deadlock
+  unused:
   - cap_ctrl_clr
   - cap_ctrl_clr_wr
   - fault_clr
@@ -124,7 +125,9 @@ emit:
 - kind: verilog-flat
   bus: apb4
 deps:
-  hwcore: ^0.1
+  xrabi: ^0.1
+  xrmath: ^0.1
+dev_deps:
   amba: ^0.1
 dt:
   node: pwm

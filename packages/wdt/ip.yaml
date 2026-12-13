@@ -1,12 +1,14 @@
 name: wdt
 version: 0.1.0
-spec: '0.3'
+spec: '2.0'
 kind: ip
+layer: L4
 lang: bsv
 identity:
-  slug: wdt-tapeout-bsv
+  slug: wdt-openxirang-bsv
   display_name: Windowed watchdog timer
-  summary: Windowed watchdog with key-protected feed, write lock, software IRQ injection and ID registers.
+  summary: Windowed watchdog with key-protected feed, write lock, software IRQ injection
+    and ID registers.
   category: peripheral
   subcategories:
   - watchdog
@@ -55,5 +57,6 @@ emit:
 - kind: verilog-flat
   bus: apb4
 deps:
-  hwcore: ^0.1
+  xrabi: ^0.1
+dev_deps:
   amba: ^0.1

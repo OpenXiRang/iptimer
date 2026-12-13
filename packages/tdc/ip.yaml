@@ -1,12 +1,14 @@
 name: tdc
 version: 0.1.0
-spec: '0.3'
+spec: '2.0'
 kind: ip
+layer: L4
 lang: bh
 identity:
   slug: tdc-xirang-bsv
   display_name: Coarse/Fine TDL Time-to-Digital Converter
-  summary: Multi-channel OHWR-style TDC with 32-bit coarse timestamp, thermometer-to-binary TDL decoder, and overflow IRQ.
+  summary: Multi-channel OHWR-style TDC with 32-bit coarse timestamp, thermometer-to-binary
+    TDL decoder, and overflow IRQ.
   category: analog
   subcategories:
   - tdc
@@ -28,7 +30,9 @@ params:
   channels:
     type: int
     default: 4
-    range: [2, 8]
+    range:
+    - 2
+    - 8
 features:
   fineTaps:
     type: bool
@@ -53,5 +57,6 @@ emit:
 - kind: verilog-flat
   bus: apb4
 deps:
-  hwcore: ^0.1
+  xrabi: ^0.1
+dev_deps:
   amba: ^0.1

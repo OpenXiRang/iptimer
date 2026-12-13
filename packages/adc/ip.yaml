@@ -1,12 +1,14 @@
 name: adc
 version: 0.1.0
-spec: '0.3'
+spec: '2.0'
 kind: ip
+layer: L4
 lang: bh
 identity:
   slug: adc-xirang-bsv
   display_name: 12-bit Multi-Channel SAR ADC
-  summary: Multi-channel 12-bit SAR ADC with sample timer, analog watchdog thresholds, and optional temperature sensor.
+  summary: Multi-channel 12-bit SAR ADC with sample timer, analog watchdog thresholds,
+    and optional temperature sensor.
   category: analog
   subcategories:
   - adc
@@ -57,5 +59,6 @@ emit:
 - kind: verilog-flat
   bus: apb4
 deps:
-  hwcore: ^0.1
+  xrabi: ^0.1
+dev_deps:
   amba: ^0.1

@@ -1,12 +1,14 @@
 name: qei
 version: 0.1.0
-spec: '0.3'
+spec: '2.0'
 kind: ip
+layer: L4
 lang: bsv
 identity:
-  slug: qei-tapeout-bsv
+  slug: qei-openxirang-bsv
   display_name: Quadrature encoder interface
-  summary: Industrial quadrature encoder (X1/X2/X4) with illegal-transition detection, Z-index, velocity timer and glitch filter.
+  summary: Industrial quadrature encoder (X1/X2/X4) with illegal-transition detection,
+    Z-index, velocity timer and glitch filter.
   category: peripheral
   subcategories:
   - qei
@@ -63,5 +65,6 @@ emit:
 - kind: verilog-flat
   bus: apb4
 deps:
-  hwcore: ^0.1
+  xrabi: ^0.1
+dev_deps:
   amba: ^0.1
