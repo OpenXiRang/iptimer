@@ -1,0 +1,57 @@
+name: timer
+version: 0.1.0
+spec: '0.3'
+kind: ip
+lang: bsv
+identity:
+  slug: timer-tapeout-bsv
+  display_name: General-purpose timer
+  summary: Several channels with compare, capture, software IRQ injection and ID registers.
+  category: peripheral
+  subcategories:
+  - timer
+  ip_family: timer
+  integration_profile:
+  - apb4-slave
+  maturity: simulated
+contract:
+  version: 1
+  ctrl:
+    shape: flat
+    aw: 8
+    dw: 32
+  irq:
+  - name: irq
+    kind: level
+params:
+  channels:
+    type: int
+    default: 2
+    range:
+    - 1
+    - 8
+features:
+  capture:
+    type: bool
+    default: false
+test:
+  unused:
+  - irq_set
+  - irq_clr
+emit:
+- kind: bsv
+  package: Timer
+  module: mkTimer
+  config_type: TimerCfg
+  interface: TimerIfc
+  ctrl: regs
+  pins:
+  - name: pins
+    type: TimerPins
+    targs:
+    - channels
+- kind: verilog-flat
+  bus: apb4
+deps:
+  hwcore: ^0.1
+  amba: ^0.1
