@@ -1,0 +1,133 @@
+name: pwm
+version: 0.2.0
+spec: '0.3'
+kind: ip
+lang:
+- bsv
+- bh
+identity:
+  slug: pwm-tapeout-bsv
+  display_name: Pulse-width modulator
+  summary: Superclass PWM with minimal default silicon and optional deadtime, polarity,
+    phase shift, fault brake, capture, one-shot, SDM dither, and IRQ.
+  category: peripheral
+  maturity: simulated
+contract:
+  ctrl:
+    aw: 8
+    dw: 32
+  irq:
+  - name: irq
+    kind: level
+    when:
+      irq: true
+params:
+  channels:
+    type: int
+    default: 4
+    range:
+    - 1
+    - 8
+    desc: 通道数
+features:
+  deadtime:
+    type: bool
+    default: false
+    desc: 互补输出死区插入
+  polarity:
+    type: bool
+    default: false
+    desc: 逐通道输出极性反转
+  phaseShift:
+    type: bool
+    default: false
+    desc: 逐通道相移控制
+  faultBrake:
+    type: bool
+    default: false
+    desc: 硬件故障刹车与锁存
+  capture:
+    type: bool
+    default: false
+    desc: 输入脉宽与周期捕获
+  oneShot:
+    type: bool
+    default: false
+    desc: 单脉冲精确输出模式
+  dither:
+    type: bool
+    default: false
+    desc: 一阶 SDM 小数占空比抖动
+  irq:
+    type: bool
+    default: false
+    desc: 周期/刹车/捕获中断输出
+  compMask:
+    type: int
+    default: 255
+    range:
+    - 0
+    - 255
+    desc: 允许互补 outn 输出的通道位掩码
+test:
+  unused:  # decoded directly in regs.access DWire wrapper to avoid PulseWire+Reg scheduling deadlock
+  - cap_ctrl_clr
+  - cap_ctrl_clr_wr
+  - fault_clr
+  - fault_clr_wr
+  - irq_clr_cap
+  - irq_clr_cap_wr
+  - irq_clr_fault
+  - irq_clr_fault_wr
+  - irq_clr_wrap
+  - irq_clr_wrap_wr
+  - irq_set_cap
+  - irq_set_cap_wr
+  - irq_set_fault
+  - irq_set_fault_wr
+  - irq_set_wrap
+  - irq_set_wrap_wr
+  - oneshot_trig
+  - oneshot_trig_wr
+  noarea:
+  - polarity
+  - phaseShift
+  - faultBrake
+  - capture
+  - oneShot
+  - dither
+  - irq
+  - compMask
+  extra:
+  - channels: 4
+    deadtime: true
+    polarity: true
+    phaseShift: true
+    faultBrake: true
+    capture: true
+    oneShot: true
+    dither: true
+    irq: true
+    compMask: 5
+emit:
+- kind: bsv
+  package: Pwm
+  module: mkPwm
+  config_type: PwmCfg
+  interface: PwmIfc
+  ctrl: regs
+  pins:
+  - name: pins
+    type: PwmPins
+    targs:
+    - channels
+- kind: verilog-flat
+  bus: apb4
+deps:
+  hwcore: ^0.1
+  amba: ^0.1
+dt:
+  node: pwm
+  compatible:
+  - tape-out
+  - pwm
