@@ -1,0 +1,70 @@
+ip: wdt
+contract: { aw: 8, dw: 32 }
+base: 0x10004000
+size: 0x100
+params: [width]
+regs:
+  - name: ctrl
+    offset: 0x00
+    desc: control
+    fields:
+      - { name: en,     bits: "0:0", sw: rw, hw: r, reset: 0 }
+      - { name: rstmode, bits: "1:1", sw: rw, hw: r, reset: 0 }
+      # 到期即自动重装，周期于是与中断服务时间无关（FE310 手册 14.9 的 wdogzerocmp）
+      - { name: periodic, bits: "2:2", sw: rw, hw: r, reset: 0 }
+  - name: load
+    offset: 0x04
+    desc: reload value
+    fields: [ { name: val, width: width, sw: rw, hw: r, reset: 0 } ]
+  - name: cnt
+    offset: 0x08
+    desc: current count
+    fields: [ { name: val, width: width, sw: r, hw: rw, volatile: true } ]
+  - name: win
+    offset: 0x0C
+    desc: earliest allowed feed
+    feature: window
+    fields: [ { name: val, width: width, sw: rw, hw: r, reset: 0 } ]
+  - name: feed
+    offset: 0x10
+    desc: write the key to feed
+    fields:
+      - { name: key, width: 32, sw: w, hw: r, swmod: true, reset: 0 }
+  - name: lock_key
+    offset: 0x14
+    desc: write lock key (WDTL=lock, WDTU=unlock, WDTP=permanent lock)
+    feature: lock
+    fields:
+      - { name: key, width: 32, sw: w, hw: r, reset: 0 }
+  - name: lock_sts
+    offset: 0x18
+    desc: write lock status
+    feature: lock
+    fields:
+      - { name: locked, bits: "0:0", sw: r, hw: w, reset: 0 }
+      - { name: perm,   bits: "1:1", sw: r, hw: w, reset: 0 }
+  - name: irq_set
+    offset: 0x1C
+    desc: software interrupt injection (write 1 to set)
+    fields:
+      - { name: sw, bits: "0:0", sw: w, hw: r, reset: 0 }
+  - name: irq_clr
+    offset: 0x20
+    desc: software interrupt clear (write 1 to clear)
+    fields:
+      - { name: sw, bits: "0:0", sw: w, hw: r, reset: 0 }
+  - name: arch_id
+    offset: 0xF4
+    desc: architecture identifier
+    fields:
+      - { name: val, width: 32, sw: r, hw: w, reset: 0 }
+  - name: cap
+    offset: 0xF8
+    desc: hardware capability mask
+    fields:
+      - { name: val, width: 32, sw: r, hw: w, reset: 0 }
+  - name: version
+    offset: 0xFC
+    desc: IP revision identifier
+    fields:
+      - { name: val, width: 32, sw: r, hw: w, reset: 0 }
