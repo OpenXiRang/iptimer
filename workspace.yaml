@@ -1,0 +1,11 @@
+xirang-workspace: 1
+members:
+  - packages/timer
+  - packages/rtc
+  - packages/wdt
+  - packages/pwm
+  - packages/pattgen
+  - packages/qei
+  - packages/tdc
+  - packages/adc
+  - packages/dac
