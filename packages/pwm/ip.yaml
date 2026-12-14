@@ -12,7 +12,7 @@ identity:
   summary: Superclass PWM with minimal default silicon and optional deadtime, polarity,
     phase shift, fault brake, capture, one-shot, SDM dither, and IRQ.
   category: peripheral
-  maturity: simulated
+  maturity: formal
 contract:
   ctrl:
     aw: 8
