@@ -1,0 +1,10 @@
+[options]
+mode prove
+depth 8
+[engines]
+smtbmc z3
+[script]
+read -formal -DFORMAL sinc3_fv.v
+prep -top sinc3_fv
+[files]
+sinc3_fv.v

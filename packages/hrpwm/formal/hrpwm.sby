@@ -1,0 +1,10 @@
+[options]
+mode prove
+depth 8
+[engines]
+smtbmc z3
+[script]
+read -formal -DFORMAL hrpwm_fv.v
+prep -top hrpwm_fv
+[files]
+hrpwm_fv.v
