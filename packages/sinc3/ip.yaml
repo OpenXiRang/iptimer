@@ -8,8 +8,8 @@ lang:
 identity:
   slug: sinc3-openxirang-bsv
   display_name: Sigma-Delta SINC3 Decimation Filter
-  summary: Multi-channel 3rd-order SINC3 decimation filter (OSR 8..256, 25-bit overflow-free
-    modulo arithmetic) with window trip comparator.
+  summary: Multi-channel 3rd-order SINC3 decimation filter (OSR 8..256, 25-bit overflow-free modulo arithmetic)
+    with window trip comparator.
   category: timer
   ip_family: sinc3
   maturity: formal
@@ -30,3 +30,10 @@ sched:
       req_to_rsp: true
       rdy_to_req: false
       rsp_to_req: false
+emit:
+- kind: bsv
+  package: Sinc3
+  module: mkSinc3Node
+  config_type: Sinc3Cfg
+  interface: Sinc3NodeIfc
+  ctrl: regs

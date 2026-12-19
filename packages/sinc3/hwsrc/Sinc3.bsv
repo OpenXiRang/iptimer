@@ -31,4 +31,33 @@ module mkSinc3#(Bit#(25) tripHigh)(Sinc3Ifc);
   method Bit#(25) sampleOut = outR;
   method Bool overRange = outR > tripHigh;
 endmodule
+import RegIf::*;
+
+typedef struct { Bit#(0) none; } Sinc3Cfg;
+
+interface Sinc3NodeIfc#(numeric type aw, numeric type dw);
+  interface RegIf#(aw, dw) regs;
+endinterface
+
+module mkSinc3Node#(Sinc3Cfg cfg)(Sinc3NodeIfc#(aw, dw))
+    provisos (Add#(a__, 8, aw), Add#(b__, 32, dw));
+  Sinc3Ifc core <- mkSinc3(25'd16777215);
+  interface RegIf regs;
+    method ActionValue#(RegRsp#(dw)) access(RegReq#(aw, dw) r);
+      Bit#(8) off = truncate(r.addr);
+      Bit#(32) wd = truncate(r.wdata);
+      Bit#(32) rd = 0;
+      Bool err = False;
+      if (r.write) begin
+        if (off == 8'h00) core.pushBit(wd[0] == 1, wd[1] == 1);
+        else err = True;
+      end else begin
+        if (off == 8'h00) rd = {6'd0, pack(core.overRange), core.sampleOut};
+        else err = True;
+      end
+      return RegRsp { rdata: zeroExtend(rd), err: err };
+    endmethod
+  endinterface
+endmodule
 endpackage
+
