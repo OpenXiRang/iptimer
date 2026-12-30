@@ -1,0 +1,66 @@
+name: acmp
+version: 0.1.0
+spec: '2.0'
+kind: ip
+layer: L4
+lang:
+- bh
+identity:
+  slug: acmp-xirang-bsv
+  display_name: Analog Comparator Digital Controller
+  summary: Window/hysteresis analog comparator controller with 6-bit reference tap, glitch blanking filter, and zero-cycle HRPWM trip-zone output.
+  category: analog
+  subcategories:
+  - comparator
+  ip_family: acmp
+  integration_profile:
+  - apb4-slave
+  maturity: formal
+contract:
+  version: 1
+  ctrl:
+    shape: flat
+    aw: 8
+    dw: 32
+  irq:
+  - name: irq
+    kind: level
+params:
+  channels:
+    type: int
+    default: 2
+    range:
+    - 1
+    - 4
+    desc: Number of analog comparator channels
+features:
+  windowMode:
+    type: bool
+    default: true
+    desc: Enable dual-threshold window comparator mode
+test:
+  extra:
+  - channels: 4
+    windowMode: true
+  - channels: 1
+    windowMode: false
+emit:
+- kind: bsv
+  package: Acmp
+  module: mkAcmp
+  config_type: AcmpCfg
+  interface: AcmpIfc
+  ctrl: regs
+- kind: verilog-flat
+  bus: apb4
+deps:
+  xrabi: ^0.1
+dev_deps:
+  amba: ^0.1
+sched:
+  sigma:
+    ctrl:
+      req_to_rdy: false
+      req_to_rsp: true
+      rdy_to_req: false
+      rsp_to_req: false

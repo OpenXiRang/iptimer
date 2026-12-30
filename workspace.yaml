@@ -9,3 +9,4 @@ members:
   - packages/tdc
   - packages/adc
   - packages/dac
+  - packages/acmp

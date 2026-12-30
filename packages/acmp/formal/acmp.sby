@@ -1,0 +1,13 @@
+[options]
+mode prove
+depth 8
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal -DFORMAL acmp_fv.v
+prep -top acmp_fv
+
+[files]
+acmp_fv.v

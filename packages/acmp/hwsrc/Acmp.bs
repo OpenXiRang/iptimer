@@ -1,0 +1,72 @@
+package Acmp(
+  AcmpCfg(..),
+  AcmpIfc(..),
+  mkAcmp
+) where
+
+import ConfigReg
+import RegIf
+import AcmpRegs
+
+struct AcmpCfg =
+  windowMode :: Bool
+
+interface (AcmpIfc :: # -> # -> # -> *) aw dw channels =
+  regs :: RegIf aw dw
+  irq  :: Bool {-# always_ready #-}
+
+mkAcmp :: (IsModule m c, Mul (TDiv dw 8) 8 dw, Add _a 8 aw, Add _w0 1 dw, Add _w1 32 dw) =>
+          AcmpCfg -> m (AcmpIfc aw dw channels)
+mkAcmp cfg =
+  module
+    r :: AcmpRegsIfc aw dw <- liftModule mkAcmpRegs
+
+    blankCntR :: Reg (Bit 4) <- mkConfigReg 0
+    filtOutR  :: Reg Bool    <- mkConfigReg False
+    tripLatR  :: Reg Bool    <- mkConfigReg False
+
+    let nCh :: Integer = valueOf channels
+        nc16 :: Bit 16 = fromInteger nCh
+        en      :: Bool  = r.ctrl[0:0] == 1
+        fastEn  :: Bool  = r.ctrl[1:1] == 1
+        polInv  :: Bool  = r.ctrl[2:2] == 1
+        irqEn   :: Bool  = r.ctrl[3:3] == 1
+        blankCy :: Bit 4 = r.ctrl[11:8]
+        -- Effective comparator state derived from ref_tap and polarity (zero floating external pin)
+        rawComp :: Bool  = (r.ref_tap[5:0] >= 6'h38)
+        effComp :: Bool  = if polInv then not rawComp else rawComp
+
+    rules
+      {-# ASSERT fire when enabled #-}
+      {-# ASSERT no implicit conditions #-}
+      "drive_regs": when True ==> action
+        r.arch_id_in 0x06000091
+        r.cap_in ((0 :: Bit 15) ++ pack cfg.windowMode ++ nc16)
+        r.version_in 0x00010000
+        r.sts_in ((0 :: Bit 29) ++ pack effComp ++ pack tripLatR ++ pack filtOutR)
+
+      "step_acmp": when True ==> action
+        if r.clr_wr && r.clr_wr_val == 1 then action
+          tripLatR := False
+          filtOutR := False
+          blankCntR := 0
+        else if en then action
+          if effComp then action
+            if fastEn then action
+              filtOutR := True
+              tripLatR := True
+            else if blankCntR >= blankCy then action
+              filtOutR := True
+              tripLatR := True
+            else
+              blankCntR := blankCntR + 1
+          else action
+            blankCntR := 0
+            filtOutR  := False
+        else action
+          blankCntR := 0
+          filtOutR  := False
+
+    interface
+      regs = r.regs
+      irq  = irqEn && tripLatR

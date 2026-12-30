@@ -33,6 +33,7 @@ mkDac cfg =
 
     phaseR   :: Reg (Bit 24) <- mkConfigReg 0
     sdmAccR  :: Reg (Bit 12) <- mkConfigReg 0
+    sdmErr2R :: Reg (Bit 12) <- mkConfigReg 0
     sdmBitR  :: Reg (Bit 1)  <- mkConfigReg 0
     onesR    :: Reg (Bit 12) <- mkConfigReg 0
     lastWinR :: Reg (Bit 12) <- mkConfigReg 0
@@ -43,6 +44,7 @@ mkDac cfg =
         nc16 :: Bit 16 = fromInteger nCh
         ddsVal :: Bit 12 = ddsSample r.dds_wave[1:0] phaseR
         useDds :: Bool = cfg.dds && r.ctrl[1:1] == 1
+        useOrd2 :: Bool = r.ctrl[3:3] == 1
         targetLvl :: Bit 12 = if useDds then ddsVal else r.pcm_in[11:0]
         ddsOut32 :: Bit 32 = if cfg.dds then zeroExtend ddsVal else 0
 
@@ -59,11 +61,13 @@ mkDac cfg =
 
       "step_dac": when r.ctrl[0:0] == 1 ==> action
         if useDds then phaseR := phaseR + r.dds_ftw[23:0] else noAction
-        let (pulse, nxAcc) = sdm1Step sdmAccR targetLvl
-            outBit :: Bit 1 = pack pulse
+        let (p1, a1) = sdm1Step sdmAccR targetLvl
+            (p2, a2) = sdm1Step sdmErr2R a1
+            outBit :: Bit 1 = if useOrd2 then pack p2 else pack p1
             nxOnes :: Bit 12 = onesR + zeroExtend outBit
-        sdmBitR := outBit
-        sdmAccR := nxAcc
+        sdmBitR  := outBit
+        sdmAccR  := a1
+        sdmErr2R := if useOrd2 then a2 else 0
         if winCntR == 31 then action
           lastWinR := nxOnes
           onesR    := 0
