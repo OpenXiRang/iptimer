@@ -5,19 +5,19 @@ size: 0x100
 regs:
   - name: ctrl
     offset: 0x00
-    desc: Control ([0] en, [1] fast_trip_en, [2] pol_inv, [3] irq_en, [4] win_en, [11:8] blank_cycles)
+    desc: Control ([0] en, [1] fast_trip_en, [2] pol_inv, [3] irq_en, [4] win_en, [6:5] hyst, [7] sw_vin_en, [11:8] blank_cycles)
     fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 0 }]
   - name: ref_tap
     offset: 0x04
-    desc: 6-bit internal reference DAC tap ([5:0] low/single tap, [13:8] high window tap)
-    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 0x20 }]
+    desc: 6-bit reference DAC taps ([5:0] th_lo, [13:8] th_hi, [21:16] sw_vin)
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 0x00003020 }]
   - name: sts
     offset: 0x08
-    desc: Status ([0] filtered_out, [1] trip_latch, [2] raw_in)
+    desc: Status ([3:0] filt_mask, [7:4] trip_mask, [11:8] raw_mask, [12] tz_fault_n)
     fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
   - name: clr
     offset: 0x0C
-    desc: Clear trip_latch (write 1 to bit 0)
+    desc: Clear trip_latch mask (write 1 to bit 0 to clear all channels)
     fields: [{ name: val, bits: "0:0", sw: w, hw: na, swmod: true, wrdata: true, reset: 0 }]
   - name: arch_id
     offset: 0xF4

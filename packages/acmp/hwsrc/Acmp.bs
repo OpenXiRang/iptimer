@@ -1,9 +1,12 @@
 package Acmp(
   AcmpCfg(..),
+  AcmpPins(..),
   AcmpIfc(..),
   mkAcmp
 ) where
 
+import qualified Vector
+import qualified List
 import ConfigReg
 import RegIf
 import AcmpRegs
@@ -11,30 +14,125 @@ import AcmpRegs
 struct AcmpCfg =
   windowMode :: Bool
 
+interface (AcmpPins :: # -> *) channels =
+  vinIn    :: Bit (TMul channels 6) -> Action {-# always_ready, always_enabled, prefix = "", arg_names = [vin] #-}
+  tzFaultN :: Bool {-# always_ready #-}
+
 interface (AcmpIfc :: # -> # -> # -> *) aw dw channels =
   regs :: RegIf aw dw
+  pins :: AcmpPins channels
   irq  :: Bool {-# always_ready #-}
 
-mkAcmp :: (IsModule m c, Mul (TDiv dw 8) 8 dw, Add _a 8 aw, Add _w0 1 dw, Add _w1 32 dw) =>
+satAdd6 :: Bit 6 -> Bit 2 -> Bit 6
+satAdd6 a b =
+  let s :: Bit 7 = zeroExtend a + zeroExtend b
+  in if s > 63 then 63 else truncate s
+
+satSub6 :: Bit 6 -> Bit 2 -> Bit 6
+satSub6 a b =
+  let b6 :: Bit 6 = zeroExtend b
+  in if a < b6 then 0 else a - b6
+
+evalChHyst :: Bool -> Bit 6 -> Bit 6 -> Bit 6 -> Bit 2 -> Bool -> Bool
+evalChHyst winActive v thLo thHi hyst prev =
+  if winActive then
+    if prev then
+      (v < satAdd6 thLo hyst) || (v > satSub6 thHi hyst)
+    else
+      (v < thLo) || (v > thHi)
+  else
+    if prev then
+      v >= satSub6 thLo hyst
+    else
+      v >= satAdd6 thLo hyst
+
+mkAcmp :: (IsModule m c, Mul (TDiv dw 8) 8 dw, Add _a 8 aw, Add _w0 1 dw, Add _w1 32 dw, Add _c channels 4) =>
           AcmpCfg -> m (AcmpIfc aw dw channels)
 mkAcmp cfg =
   module
     r :: AcmpRegsIfc aw dw <- liftModule mkAcmpRegs
 
-    blankCntR :: Reg (Bit 4) <- mkConfigReg 0
-    filtOutR  :: Reg Bool    <- mkConfigReg False
-    tripLatR  :: Reg Bool    <- mkConfigReg False
+    vinW      :: Wire (Bit (TMul channels 6)) <- mkDWire 0
+    hystStV   :: Vector.Vector channels (Reg Bool)    <- Vector.replicateM (mkConfigReg False)
+    blankCntV :: Vector.Vector channels (Reg (Bit 4)) <- Vector.replicateM (mkConfigReg 0)
+    filtOutV  :: Vector.Vector channels (Reg Bool)    <- Vector.replicateM (mkConfigReg False)
+    tripLatV  :: Vector.Vector channels (Reg Bool)    <- Vector.replicateM (mkConfigReg False)
+    clrArr    :: Array (Reg Bool)                     <- mkCReg 2 False
+    let clrP0 = primSelectFn noPosition clrArr 0
+        clrP1 = primSelectFn noPosition clrArr 1
 
     let nCh :: Integer = valueOf channels
         nc16 :: Bit 16 = fromInteger nCh
-        en      :: Bool  = r.ctrl[0:0] == 1
-        fastEn  :: Bool  = r.ctrl[1:1] == 1
-        polInv  :: Bool  = r.ctrl[2:2] == 1
-        irqEn   :: Bool  = r.ctrl[3:3] == 1
-        blankCy :: Bit 4 = r.ctrl[11:8]
-        -- Effective comparator state derived from ref_tap and polarity (zero floating external pin)
-        rawComp :: Bool  = (r.ref_tap[5:0] >= 6'h38)
-        effComp :: Bool  = if polInv then not rawComp else rawComp
+        en        :: Bool  = r.ctrl[0:0] == 1
+        fastEn    :: Bool  = r.ctrl[1:1] == 1
+        polInv    :: Bool  = r.ctrl[2:2] == 1
+        irqEn     :: Bool  = r.ctrl[3:3] == 1
+        winEn     :: Bool  = r.ctrl[4:4] == 1
+        hyst      :: Bit 2 = r.ctrl[6:5]
+        swVinEn   :: Bool  = r.ctrl[7:7] == 1
+        blankCy   :: Bit 4 = r.ctrl[11:8]
+        thLo      :: Bit 6 = r.ref_tap[5:0]
+        thHi      :: Bit 6 = r.ref_tap[13:8]
+        swVin     :: Bit 6 = r.ref_tap[21:16]
+        winActive :: Bool  = cfg.windowMode && winEn
+
+        vinVec :: Vector.Vector channels (Bit 6) = unpack vinW
+
+        chRaw :: Integer -> Bool
+        chRaw i =
+          let v :: Bit 6 = if swVinEn then swVin else (Vector.!!) vinVec i
+              prev :: Bool = readReg ((Vector.!!) hystStV i)
+          in evalChHyst winActive v thLo thHi hyst prev
+
+        chEff :: Integer -> Bool
+        chEff i = if polInv then not (chRaw i) else chRaw i
+
+        bit4 :: Integer -> Bit 4
+        bit4 i = case i of
+                   0 -> 4'h1
+                   1 -> 4'h2
+                   2 -> 4'h4
+                   _ -> 4'h8
+        idxs = List.upto 0 (nCh - 1)
+        rawMask4  :: Bit 4 = List.foldr (\ i acc -> acc | (if chEff i then bit4 i else 0)) 0 idxs
+        filtMask4 :: Bit 4 = List.foldr (\ i acc -> acc | (if readReg ((Vector.!!) filtOutV i) then bit4 i else 0)) 0 idxs
+        tripMask4 :: Bit 4 = List.foldr (\ i acc -> acc | (if readReg ((Vector.!!) tripLatV i) then bit4 i else 0)) 0 idxs
+
+        tzFaultNVal :: Bool = not ((en && fastEn && rawMask4 /= 0) || tripMask4 /= 0)
+
+        stepCh :: Integer -> Action
+        stepCh i =
+          let hReg = (Vector.!!) hystStV i
+              bReg = (Vector.!!) blankCntV i
+              fReg = (Vector.!!) filtOutV i
+              tReg = (Vector.!!) tripLatV i
+              rv   = chRaw i
+              ev   = chEff i
+          in if readReg clrP0 then action
+               tReg := False
+               fReg := False
+               bReg := 0
+               hReg := False
+             else if en then action
+               hReg := rv
+               if ev then action
+                 if fastEn || readReg bReg >= blankCy then action
+                   fReg := True
+                   tReg := True
+                 else
+                   bReg := readReg bReg + 1
+               else action
+                 bReg := 0
+                 fReg := False
+             else action
+               bReg := 0
+               fReg := False
+               hReg := False
+
+        ps :: AcmpPins channels =
+          interface AcmpPins
+            vinIn v = vinW := v
+            tzFaultN = tzFaultNVal
 
     rules
       {-# ASSERT fire when enabled #-}
@@ -43,30 +141,16 @@ mkAcmp cfg =
         r.arch_id_in 0x06000091
         r.cap_in ((0 :: Bit 15) ++ pack cfg.windowMode ++ nc16)
         r.version_in 0x00010000
-        r.sts_in ((0 :: Bit 29) ++ pack effComp ++ pack tripLatR ++ pack filtOutR)
+        r.sts_in ((0 :: Bit 19) ++ pack tzFaultNVal ++ rawMask4 ++ tripMask4 ++ filtMask4)
 
       "step_acmp": when True ==> action
-        if r.clr_wr && r.clr_wr_val == 1 then action
-          tripLatR := False
-          filtOutR := False
-          blankCntR := 0
-        else if en then action
-          if effComp then action
-            if fastEn then action
-              filtOutR := True
-              tripLatR := True
-            else if blankCntR >= blankCy then action
-              filtOutR := True
-              tripLatR := True
-            else
-              blankCntR := blankCntR + 1
-          else action
-            blankCntR := 0
-            filtOutR  := False
-        else action
-          blankCntR := 0
-          filtOutR  := False
+        List.foldr (\ i acc -> action { stepCh i; acc }) noAction idxs
+        clrP0 := False
+
+      "catch_clr": when True ==> action
+        if r.clr_wr && r.clr_wr_val == 1 then clrP1 := True else noAction
 
     interface
       regs = r.regs
-      irq  = irqEn && tripLatR
+      pins = ps
+      irq  = irqEn && tripMask4 /= 0

@@ -8,7 +8,7 @@ lang:
 identity:
   slug: acmp-xirang-bsv
   display_name: Analog Comparator Digital Controller
-  summary: Window/hysteresis analog comparator controller with 6-bit reference tap, glitch blanking filter, and zero-cycle HRPWM trip-zone output.
+  summary: Multi-channel window/hysteresis analog comparator controller with 6-bit reference taps, glitch blanking filter, and zero-cycle HRPWM trip-zone output.
   category: analog
   subcategories:
   - comparator
@@ -51,6 +51,11 @@ emit:
   config_type: AcmpCfg
   interface: AcmpIfc
   ctrl: regs
+  pins:
+  - name: pins
+    type: AcmpPins
+    targs:
+    - channels
 - kind: verilog-flat
   bus: apb4
 deps:
