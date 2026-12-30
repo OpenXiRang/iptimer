@@ -2,6 +2,7 @@ package Adc(
   AdcCfg(..),
   AdcPins(..),
   AdcIfc(..),
+  sarStepBit,
   mkAdc
 ) where
 
